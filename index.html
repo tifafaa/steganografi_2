@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StegoLab — Aplikasi Steganografi Gambar LSB</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            roseblush: {
+              50: '#FFF7FA',
+              100: '#FFEBF2',
+              200: '#F5D5E2',
+              300: '#F0B6CD',
+              400: '#EB86AC',
+              500: '#E85D8F',
+              600: '#D44679',
+              700: '#B03260',
+            },
+            plum: {
+              600: '#6E5361',
+              700: '#4F3844',
+              800: '#3B2832',
+              900: '#2E1F27',
+            },
+            orchid: {
+              50: '#F6F2FF',
+              100: '#EDE4FF',
+              200: '#DDD0FA',
+              500: '#9B7EDE',
+              600: '#8463CE',
+            },
+            mintsage: {
+              50: '#EFFBF6',
+              100: '#D8F5E8',
+              200: '#B4E9D2',
+              500: '#2EAD7B',
+              600: '#239166',
+              700: '#1B7351',
+            }
+          },
+          boxShadow: {
+            'rose-soft': '0 10px 30px -10px rgba(232, 93, 143, 0.12), 0 4px 12px -4px rgba(155, 126, 222, 0.08)',
+            'rose-glow': '0 8px 20px -4px rgba(232, 93, 143, 0.35)',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #FFF7FA;
+      background-image:
+        radial-gradient(at 0% 0%, rgba(255, 214, 231, 0.55) 0px, transparent 52%),
+        radial-gradient(at 100% 10%, rgba(226, 212, 255, 0.50) 0px, transparent 50%),
+        radial-gradient(at 50% 100%, rgba(255, 228, 238, 0.45) 0px, transparent 55%);
+    }
+  </style>
+</head>
+<body class="text-plum-900 min-h-screen antialiased selection:bg-roseblush-100 selection:text-roseblush-700">
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Header -->
+  <header class="bg-white/80 backdrop-blur-md border-b border-roseblush-200/80 sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-roseblush-500 via-roseblush-400 to-orchid-500 flex items-center justify-center text-white shadow-rose-glow shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="18" height="18" x="3" y="3" rx="3" />
+            <circle cx="9" cy="9" r="2" />
+            <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-plum-900">StegoLab <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-roseblush-100 text-roseblush-600 border border-roseblush-200 ml-1">LSB PNG</span></h1>
+          <p class="text-xs text-plum-600">Sisipkan &amp; ekstrak pesan rahasia di dalam piksel gambar secara lokal</p>
+        </div>
+      </div>
+
+      <!-- Mode Switcher Tabs -->
+      <nav class="flex p-1 bg-roseblush-100/70 rounded-xl border border-roseblush-200/80 self-start sm:self-auto w-full sm:w-auto" role="tablist">
+        <button id="tabEncodeBtn" type="button" role="tab" aria-selected="true"
+          class="flex-1 sm:flex-initial px-4 py-2 text-sm font-semibold rounded-lg transition-all bg-white text-roseblush-600 shadow-xs">
+          Sisipkan Pesan (Encode)
+        </button>
+        <button id="tabDecodeBtn" type="button" role="tab" aria-selected="false"
+          class="flex-1 sm:flex-initial px-4 py-2 text-sm font-medium rounded-lg transition-all text-plum-600 hover:text-plum-900">
+          Ekstrak Pesan (Decode)
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-8">
+
+    <!-- ENCODE PANEL -->
+    <section id="panelEncode" class="space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Left Column: Image Upload & Preview -->
+        <div class="lg:col-span-6 bg-white/95 rounded-2xl border border-roseblush-200 shadow-rose-soft p-5 sm:p-6 flex flex-col justify-between space-y-5">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-base font-semibold text-plum-900 flex items-center gap-2">
+                <span class="w-6 h-6 rounded-full bg-roseblush-100 text-roseblush-600 text-xs font-bold flex items-center justify-center border border-roseblush-200">1</span>
+                Pilih Gambar Sampul (Cover)
+              </h2>
+              <button id="generateSampleBtn" type="button"
+                class="text-xs font-medium px-3 py-1.5 rounded-lg bg-orchid-50 hover:bg-orchid-100 text-orchid-600 border border-orchid-200 transition-colors">
+                Gunakan Gambar Contoh
+              </button>
+            </div>
+
+            <!-- Drag & Drop Zone -->
+            <div id="encodeDropZone"
+              class="relative border-2 border-dashed border-roseblush-200 hover:border-roseblush-500 bg-roseblush-50/60 hover:bg-roseblush-100/40 rounded-2xl p-6 text-center transition-all cursor-pointer group">
+              <input type="file" id="encodeFileInput" accept="image/*" class="hidden" />
+              
+              <div id="encodePlaceholder" class="space-y-2 py-4">
+                <div class="w-12 h-12 rounded-2xl bg-white border border-roseblush-200 shadow-xs mx-auto flex items-center justify-center text-roseblush-400 group-hover:text-roseblush-500 group-hover:scale-105 transition-all">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+                  </svg>
+                </div>
+                <p class="text-sm font-medium text-plum-800">Seret &amp; lepas gambar di sini, atau <span class="text-roseblush-500 font-semibold underline decoration-roseblush-300">pilih berkas</span></p>
+                <p class="text-xs text-plum-600/80">Mendukung PNG, JPG, WebP. Output otomatis disimpan sebagai PNG lossless.</p>
+              </div>
+
+              <!-- Preview Container -->
+              <div id="encodePreviewContainer" class="hidden space-y-3">
+                <img id="encodePreviewImg" src="" alt="Pratinjau Gambar Sampul" class="max-h-56 w-auto mx-auto rounded-xl border border-roseblush-200 shadow-xs object-contain bg-white" />
+                <div class="flex flex-wrap items-center justify-center gap-2 text-xs text-plum-700">
+                  <span id="encodeFileName" class="px-2.5 py-1 rounded-md bg-white border border-roseblush-200 font-medium truncate max-w-[200px]">gambar.png</span>
+                  <span id="encodeDimensions" class="px-2.5 py-1 rounded-md bg-white border border-roseblush-200 font-mono">0 × 0 px</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Capacity Meter -->
+          <div class="bg-roseblush-50/70 rounded-xl p-4 border border-roseblush-200/80 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-medium text-plum-700">Kapasitas Penyisipan RGB</span>
+              <span id="capacityText" class="font-mono font-semibold text-plum-900">0 / 0 byte</span>
+            </div>
+            <div class="w-full h-2.5 bg-roseblush-100 rounded-full overflow-hidden">
+              <div id="capacityBar" class="h-full bg-gradient-to-r from-roseblush-500 to-orchid-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <p id="capacityHint" class="text-[11px] text-plum-600">Pilih gambar untuk menghitung kapasitas maksimum bit piksel.</p>
+          </div>
+        </div>
+
+        <!-- Right Column: Message & Encryption Settings -->
+        <div class="lg:col-span-6 bg-white/95 rounded-2xl border border-roseblush-200 shadow-rose-soft p-5 sm:p-6 flex flex-col justify-between space-y-5">
+          <div class="space-y-4">
+            <h2 class="text-base font-semibold text-plum-900 flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-roseblush-100 text-roseblush-600 text-xs font-bold flex items-center justify-center border border-roseblush-200">2</span>
+              Tulis Pesan &amp; Keamanan
+            </h2>
+
+            <div>
+              <label for="secretMessageInput" class="block text-xs font-semibold text-plum-800 mb-1.5">Pesan Rahasia (UTF-8)</label>
+              <textarea id="secretMessageInput" rows="5"
+                placeholder="Ketik pesan teks rahasia yang ingin disembunyikan di dalam gambar..."
+                class="w-full rounded-xl border border-roseblush-200 bg-roseblush-50/30 focus:bg-white focus:border-roseblush-500 focus:ring-2 focus:ring-roseblush-500/20 px-3.5 py-2.5 text-sm text-plum-900 placeholder:text-plum-600/50 transition-all outline-none resize-y"></textarea>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="encodePasswordInput" class="block text-xs font-semibold text-plum-800">Kata Sandi Enkripsi <span class="font-normal text-plum-600/80">(Opsional — AES-GCM)</span></label>
+              </div>
+              <div class="relative">
+                <input type="password" id="encodePasswordInput" placeholder="Kosongkan jika tanpa enkripsi tambahan"
+                  class="w-full rounded-xl border border-roseblush-200 bg-roseblush-50/30 focus:bg-white focus:border-roseblush-500 focus:ring-2 focus:ring-roseblush-500/20 pl-3.5 pr-10 py-2.5 text-sm text-plum-900 placeholder:text-plum-600/50 transition-all outline-none" />
+                <button type="button" data-toggle-pw="encodePasswordInput"
+                  class="absolute inset-y-0 right-0 px-3 flex items-center text-plum-600/60 hover:text-roseblush-500 transition-colors" aria-label="Tampilkan sandi">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  </svg>
+                </button>
+              </div>
+              <p class="text-[11px] text-plum-600/80 mt-1">Jika diisi, pesan akan dienkripsi menggunakan AES-256-GCM sebelum disisipkan ke bit LSB.</p>
+            </div>
+          </div>
+
+          <button id="processEncodeBtn" type="button"
+            class="w-full py-3 px-4 rounded-xl bg-roseblush-500 hover:bg-roseblush-600 active:bg-roseblush-700 text-white font-semibold text-sm shadow-rose-glow transition-all flex items-center justify-center gap-2 cursor-pointer">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+            </svg>
+            Sisipkan &amp; Proses Gambar
+          </button>
+        </div>
+      </div>
+
+      <!-- Encode Result Card (Hidden until generated) -->
+      <div id="encodeResultCard" class="hidden bg-white rounded-2xl border border-mintsage-200 shadow-rose-soft p-5 sm:p-6">
+        <div class="flex flex-col md:flex-row items-center gap-6">
+          <div class="w-full md:w-56 shrink-0 bg-roseblush-50/60 rounded-xl p-2 border border-roseblush-200 flex items-center justify-center">
+            <img id="stegoOutputPreview" src="" alt="Hasil Gambar Stego" class="max-h-44 w-auto rounded-lg object-contain" />
+          </div>
+          <div class="flex-1 space-y-3 text-center md:text-left">
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-mintsage-50 text-mintsage-700 text-xs font-semibold border border-mintsage-200">
+              <span class="w-2 h-2 rounded-full bg-mintsage-500"></span>
+              Gambar Stego Siap Diunduh
+            </div>
+            <h3 class="text-lg font-bold text-plum-900">Pesan Berhasil Disisipkan ke Kanal RGB</h3>
+            <p id="encodeSummaryText" class="text-sm text-plum-600">Sebanyak 0 bit telah disisipkan ke piksel gambar tanpa mengubah tampilan visual secara kasatmata.</p>
+            <div class="pt-1 flex flex-wrap items-center justify-center md:justify-start gap-3">
+              <button id="downloadStegoBtn" type="button"
+                class="px-5 py-2.5 rounded-xl bg-plum-900 hover:bg-plum-800 text-white text-sm font-semibold transition-all flex items-center gap-2 shadow-xs cursor-pointer">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                </svg>
+                Unduh Gambar Stego (.png)
+              </button>
+              <button id="sendToDecodeBtn" type="button"
+                class="px-4 py-2.5 rounded-xl bg-roseblush-50 hover:bg-roseblush-100 text-roseblush-600 border border-roseblush-200 text-sm font-semibold transition-all cursor-pointer">
+                Uji Ekstrak Sekarang &rarr;
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DECODE PANEL -->
+    <section id="panelDecode" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Left Column: Stego Image Input -->
+        <div class="lg:col-span-6 bg-white/95 rounded-2xl border border-roseblush-200 shadow-rose-soft p-5 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h2 class="text-base font-semibold text-plum-900 flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-roseblush-100 text-roseblush-600 text-xs font-bold flex items-center justify-center border border-roseblush-200">1</span>
+              Unggah Gambar Stego (.png)
+            </h2>
+            <button id="useLastEncodedBtn" type="button"
+              class="hidden text-xs font-medium px-3 py-1.5 rounded-lg bg-orchid-50 hover:bg-orchid-100 text-orchid-600 border border-orchid-200 transition-colors">
+              Gunakan Hasil Encode Terakhir
+            </button>
+          </div>
+
+          <div id="decodeDropZone"
+            class="relative border-2 border-dashed border-roseblush-200 hover:border-roseblush-500 bg-roseblush-50/60 hover:bg-roseblush-100/40 rounded-2xl p-6 text-center transition-all cursor-pointer group">
+            <input type="file" id="decodeFileInput" accept="image/png,image/*" class="hidden" />
+            
+            <div id="decodePlaceholder" class="space-y-2 py-6">
+              <div class="w-12 h-12 rounded-2xl bg-white border border-roseblush-200 shadow-xs mx-auto flex items-center justify-center text-roseblush-400 group-hover:text-roseblush-500 group-hover:scale-105 transition-all">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                </svg>
+              </div>
+              <p class="text-sm font-medium text-plum-800">Seret &amp; lepas gambar PNG stego, atau <span class="text-roseblush-500 font-semibold underline decoration-roseblush-300">pilih berkas</span></p>
+              <p class="text-xs text-plum-600/80">Pastikan gambar belum dikompresi ulang (seperti dikirim lewat WhatsApp standar).</p>
+            </div>
+
+            <div id="decodePreviewContainer" class="hidden space-y-3">
+              <img id="decodePreviewImg" src="" alt="Pratinjau Gambar Stego" class="max-h-56 w-auto mx-auto rounded-xl border border-roseblush-200 shadow-xs object-contain bg-white" />
+              <div class="flex flex-wrap items-center justify-center gap-2 text-xs text-plum-700">
+                <span id="decodeFileName" class="px-2.5 py-1 rounded-md bg-white border border-roseblush-200 font-medium truncate max-w-[200px]">stego.png</span>
+                <span id="decodeDimensions" class="px-2.5 py-1 rounded-md bg-white border border-roseblush-200 font-mono">0 × 0 px</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Decryption & Extracted Output -->
+        <div class="lg:col-span-6 bg-white/95 rounded-2xl border border-roseblush-200 shadow-rose-soft p-5 sm:p-6 flex flex-col justify-between space-y-5">
+          <div class="space-y-4">
+            <h2 class="text-base font-semibold text-plum-900 flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-roseblush-100 text-roseblush-600 text-xs font-bold flex items-center justify-center border border-roseblush-200">2</span>
+              Dekripsi &amp; Hasil Ekstraksi
+            </h2>
+
+            <div>
+              <label for="decodePasswordInput" class="block text-xs font-semibold text-plum-800 mb-1.5">Kata Sandi Dekripsi <span class="font-normal text-plum-600/80">(Isi jika pesan dilindungi sandi)</span></label>
+              <div class="relative">
+                <input type="password" id="decodePasswordInput" placeholder="Masukkan kata sandi jika diperlukan"
+                  class="w-full rounded-xl border border-roseblush-200 bg-roseblush-50/30 focus:bg-white focus:border-roseblush-500 focus:ring-2 focus:ring-roseblush-500/20 pl-3.5 pr-10 py-2.5 text-sm text-plum-900 placeholder:text-plum-600/50 transition-all outline-none" />
+                <button type="button" data-toggle-pw="decodePasswordInput"
+                  class="absolute inset-y-0 right-0 px-3 flex items-center text-plum-600/60 hover:text-roseblush-500 transition-colors" aria-label="Tampilkan sandi">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <button id="processDecodeBtn" type="button"
+              class="w-full py-3 px-4 rounded-xl bg-roseblush-500 hover:bg-roseblush-600 active:bg-roseblush-700 text-white font-semibold text-sm shadow-rose-glow transition-all flex items-center justify-center gap-2 cursor-pointer">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 119 0v3.75M3.75 21.75h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H3.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+              </svg>
+              Ekstrak Pesan dari Gambar
+            </button>
+
+            <!-- Extracted Output Box -->
+            <div class="pt-1 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-plum-800">Pesan Tersembunyi Ditemukan:</span>
+                <button id="copyDecodedBtn" type="button"
+                  class="hidden text-xs font-medium px-2.5 py-1 rounded-lg bg-roseblush-100 hover:bg-roseblush-200/70 text-roseblush-700 transition-colors flex items-center gap-1.5 cursor-pointer">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 01-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 011.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 00-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 01-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5a3.375 3.375 0 00-3.375-3.375H9.75" />
+                  </svg>
+                  Salin Pesan
+                </button>
+              </div>
+              <div id="decodedOutputBox"
+                class="min-h-[120px] max-h-60 overflow-y-auto rounded-xl bg-roseblush-50/50 border border-roseblush-200 p-3.5 text-sm text-plum-600 whitespace-pre-wrap break-words font-sans">
+                Belum ada pesan yang diekstrak. Unggah gambar stego lalu klik "Ekstrak Pesan dari Gambar".
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE BIT-LEVEL EXPLAINER ("Cara Kerja LSB") -->
+    <section class="bg-white/95 rounded-2xl border border-roseblush-200 shadow-rose-soft p-5 sm:p-6 space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-roseblush-100 pb-4">
+        <div>
+          <h2 class="text-base font-bold text-plum-900">Cara Kerja Steganografi LSB (Least Significant Bit)</h2>
+          <p class="text-xs text-plum-600 mt-0.5">Simulasi interaktif bagaimana 1 piksel RGB menyimpan 3 bit data tanpa perubahan warna yang terlihat mata.</p>
+        </div>
+        <span class="text-xs font-mono px-2.5 py-1 rounded-lg bg-orchid-50 text-orchid-600 border border-orchid-200 self-start sm:self-auto">1 Piksel = 3 Bit (R, G, B)</span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+        <!-- Interactive Bit Toggles -->
+        <div class="md:col-span-7 space-y-3">
+          <p class="text-xs font-medium text-plum-700">Klik tombol bit terakhir (LSB) di bawah ini untuk menyisipkan bit <code class="px-1.5 py-0.5 bg-roseblush-100 text-roseblush-600 rounded font-mono">0</code> atau <code class="px-1.5 py-0.5 bg-roseblush-100 text-roseblush-600 rounded font-mono">1</code> ke piksel contoh <span class="font-mono text-plum-900">RGB(232, 148, 184)</span>:</p>
+          
+          <div class="space-y-2.5 font-mono text-xs sm:text-sm">
+            <!-- Channel R -->
+            <div class="flex items-center justify-between bg-roseblush-50/60 px-3.5 py-2.5 rounded-xl border border-roseblush-200/80">
+              <div class="flex items-center gap-2.5">
+                <span class="w-6 h-6 rounded-md bg-roseblush-100 text-roseblush-600 font-bold flex items-center justify-center">R</span>
+                <span class="text-plum-600">1110100<button id="simBitR" type="button" class="ml-0.5 px-2 py-0.5 rounded bg-roseblush-500 text-white font-bold hover:bg-roseblush-600 transition-colors cursor-pointer">0</button></span>
+              </div>
+              <span id="simValR" class="text-plum-800 font-semibold">232 &rarr; 232</span>
+            </div>
+
+            <!-- Channel G -->
+            <div class="flex items-center justify-between bg-roseblush-50/60 px-3.5 py-2.5 rounded-xl border border-roseblush-200/80">
+              <div class="flex items-center gap-2.5">
+                <span class="w-6 h-6 rounded-md bg-mintsage-100 text-mintsage-700 font-bold flex items-center justify-center">G</span>
+                <span class="text-plum-600">1001010<button id="simBitG" type="button" class="ml-0.5 px-2 py-0.5 rounded bg-roseblush-500 text-white font-bold hover:bg-roseblush-600 transition-colors cursor-pointer">0</button></span>
+              </div>
+              <span id="simValG" class="text-plum-800 font-semibold">148 &rarr; 148</span>
+            </div>
+
+            <!-- Channel B -->
+            <div class="flex items-center justify-between bg-roseblush-50/60 px-3.5 py-2.5 rounded-xl border border-roseblush-200/80">
+              <div class="flex items-center gap-2.5">
+                <span class="w-6 h-6 rounded-md bg-orchid-100 text-orchid-600 font-bold flex items-center justify-center">B</span>
+                <span class="text-plum-600">1011100<button id="simBitB" type="button" class="ml-0.5 px-2 py-0.5 rounded bg-roseblush-500 text-white font-bold hover:bg-roseblush-600 transition-colors cursor-pointer">0</button></span>
+              </div>
+              <span id="simValB" class="text-plum-800 font-semibold">184 &rarr; 184</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Visual Color Swatch Comparison -->
+        <div class="md:col-span-5 bg-roseblush-50/70 rounded-2xl p-4 border border-roseblush-200/80 space-y-3">
+          <div class="grid grid-cols-2 gap-3 text-center">
+            <div class="space-y-1.5">
+              <div class="h-16 rounded-xl border border-roseblush-200 shadow-inner" style="background-color: rgb(232, 148, 184);"></div>
+              <p class="text-xs font-semibold text-plum-800">Piksel Asli</p>
+              <p class="text-[11px] font-mono text-plum-600">rgb(232, 148, 184)</p>
+            </div>
+            <div class="space-y-1.5">
+              <div id="simStegoSwatch" class="h-16 rounded-xl border border-roseblush-200 shadow-inner transition-colors" style="background-color: rgb(232, 148, 184);"></div>
+              <p class="text-xs font-semibold text-roseblush-600">Piksel Stego</p>
+              <p id="simStegoRgbText" class="text-[11px] font-mono text-plum-600">rgb(232, 148, 184)</p>
+            </div>
+          </div>
+          <p class="text-[11px] text-plum-600 text-center leading-relaxed">
+            Perubahan maksimal hanya <strong class="text-plum-900">&plusmn;1</strong> dari skala 0–255 per kanal warna, sehingga mustahil dibedakan oleh mata manusia.
+          </p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Hidden Processing Canvas -->
+  <canvas id="processingCanvas" class="hidden"></canvas>
+
+  <script>
+    // =========================================================================
+    // KONFIGURASI & KONSTANTA GLOBAL
+    // =========================================================================
+    const MAGIC_HEADER = "STG1"; // Penanda versi format payload (4 byte)
+    const EOF_MARKER = "<<EOF_STEGOLAB>>";
+    const textEncoder = new TextEncoder();
+    const textDecoder = new TextDecoder("utf-8", { fatal: false });
+
+    // State Aplikasi
+    let encodeCoverImage = null;
+    let lastStegoBlobUrl = null;
+    let lastStegoImageObj = null;
+    let decodeStegoImage = null;
+
+    // Elemen DOM Utama
+    const tabEncodeBtn = document.getElementById("tabEncodeBtn");
+    const tabDecodeBtn = document.getElementById("tabDecodeBtn");
+    const panelEncode = document.getElementById("panelEncode");
+    const panelDecode = document.getElementById("panelDecode");
+    const canvas = document.getElementById("processingCanvas");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+
+    // =========================================================================
+    // SISTEM NOTIFIKASI TOAST (Pengganti alert)
+    // =========================================================================
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toastContainer");
+      const toast = document.createElement("div");
+
+      const styles = {
+        success: "bg-mintsage-700 text-white border-mintsage-500",
+        error: "bg-roseblush-700 text-white border-roseblush-500",
+        info: "bg-plum-900 text-white border-plum-700",
+      };
+
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-medium transition-all duration-300 transform translate-y-2 opacity-0 ${styles[type] || styles.info}`;
+      toast.textContent = message;
+
+      container.appendChild(toast);
+      requestAnimationFrame(() => {
+        toast.classList.remove("translate-y-2", "opacity-0");
+      });
+
+      setTimeout(() => {
+        toast.classList.add("opacity-0", "translate-y-2");
+        setTimeout(() => toast.remove(), 300);
+      }, 3800);
+    }
+
+    // =========================================================================
+    // NAVIGASI TAB (ENCODE / DECODE)
+    // =========================================================================
+    function switchTab(mode) {
+      const isEncode = mode === "encode";
+      panelEncode.classList.toggle("hidden", !isEncode);
+      panelDecode.classList.toggle("hidden", isEncode);
+
+      tabEncodeBtn.setAttribute("aria-selected", isEncode);
+      tabDecodeBtn.setAttribute("aria-selected", !isEncode);
+
+      if (isEncode) {
+        tabEncodeBtn.className = "flex-1 sm:flex-initial px-4 py-2 text-sm font-semibold rounded-lg transition-all bg-white text-roseblush-600 shadow-xs";
+        tabDecodeBtn.className = "flex-1 sm:flex-initial px-4 py-2 text-sm font-medium rounded-lg transition-all text-plum-600 hover:text-plum-900";
+      } else {
+        tabDecodeBtn.className = "flex-1 sm:flex-initial px-4 py-2 text-sm font-semibold rounded-lg transition-all bg-white text-roseblush-600 shadow-xs";
+        tabEncodeBtn.className = "flex-1 sm:flex-initial px-4 py-2 text-sm font-medium rounded-lg transition-all text-plum-600 hover:text-plum-900";
+      }
+    }
+
+    tabEncodeBtn.addEventListener("click", () => switchTab("encode"));
+    tabDecodeBtn.addEventListener("click", () => switchTab("decode"));
+
+    // Toggle Visibilitas Password
+    document.querySelectorAll("[data-toggle-pw]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const input = document.getElementById(btn.getAttribute("data-toggle-pw"));
+        input.type = input.type === "password" ? "text" : "password";
+      });
+    });
+
+    // =========================================================================
+    // KRIPTOGRAFI WEB CRYPTO (AES-256-GCM + PBKDF2) UNTUK KEAMANAN EKSTRA
+    // =========================================================================
+    async function deriveAesKey(password, salt) {
+      const keyMaterial = await crypto.subtle.importKey(
+        "raw",
+        textEncoder.encode(password),
+        "PBKDF2",
+        false,
+        ["deriveKey"]
+      );
+      return crypto.subtle.deriveKey(
+        {
+          name: "PBKDF2",
+          salt: salt,
+          iterations: 100000,
+          hash: "SHA-256",
+        },
+        keyMaterial,
+        { name: "AES-GCM", length: 256 },
+        false,
+        ["encrypt", "decrypt"]
+      );
+    }
+
+    /**
+     * Membentuk paket byte:
+     * [4 byte MAGIC_HEADER] + [1 byte flag: 0x00=plain, 0x01=encrypted] + [data] + [EOF_MARKER]
+     */
+    async function buildPayloadBytes(plainText, password) {
+      const headerBytes = textEncoder.encode(MAGIC_HEADER);
+      const eofBytes = textEncoder.encode(EOF_MARKER);
+      const messageBytes = textEncoder.encode(plainText);
+
+      let bodyBytes;
+      let flagByte;
+
+      if (password && password.trim().length > 0) {
+        flagByte = 0x01;
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const key = await deriveAesKey(password, salt);
+        const cipherBuffer = await crypto.subtle.encrypt(
+          { name: "AES-GCM", iv: iv },
+          key,
+          messageBytes
+        );
+        const cipherBytes = new Uint8Array(cipherBuffer);
+
+        // Gabungkan salt (16) + iv (12) + ciphertext
+        bodyBytes = new Uint8Array(salt.length + iv.length + cipherBytes.length);
+        bodyBytes.set(salt, 0);
+        bodyBytes.set(iv, 16);
+        bodyBytes.set(cipherBytes, 28);
+      } else {
+        flagByte = 0x00;
+        bodyBytes = messageBytes;
+      }
+
+      const fullPayload = new Uint8Array(headerBytes.length + 1 + bodyBytes.length + eofBytes.length);
+      fullPayload.set(headerBytes, 0);
+      fullPayload[4] = flagByte;
+      fullPayload.set(bodyBytes, 5);
+      fullPayload.set(eofBytes, 5 + bodyBytes.length);
+
+      return fullPayload;
+    }
+
+    async function parsePayloadBytes(rawBytes, password) {
+      if (rawBytes.length < 5) {
+        throw new Error("Data terlalu pendek untuk menjadi pesan steganografi yang valid.");
+      }
+
+      const header = textDecoder.decode(rawBytes.slice(0, 4));
+      if (header !== MAGIC_HEADER) {
+        throw new Error("Gambar ini tidak mengandung pesan StegoLab atau format rusak.");
+      }
+
+      const flagByte = rawBytes[4];
+      const bodyBytes = rawBytes.slice(5);
+
+      if (flagByte === 0x00) {
+        return textDecoder.decode(bodyBytes);
+      } else if (flagByte === 0x01) {
+        if (!password || password.trim().length === 0) {
+          throw new Error("Pesan ini dilindungi kata sandi. Masukkan kata sandi untuk mendekripsinya.");
+        }
+        if (bodyBytes.length < 29) {
+          throw new Error("Data terenkripsi pada gambar tidak lengkap atau rusak.");
+        }
+        const salt = bodyBytes.slice(0, 16);
+        const iv = bodyBytes.slice(16, 28);
+        const cipherBytes = bodyBytes.slice(28);
+
+        try {
+          const key = await deriveAesKey(password, salt);
+          const decryptedBuffer = await crypto.subtle.decrypt(
+            { name: "AES-GCM", iv: iv },
+            key,
+            cipherBytes
+          );
+          return textDecoder.decode(new Uint8Array(decryptedBuffer));
+        } catch (e) {
+          throw new Error("Kata sandi salah atau data terenkripsi telah rusak.");
+        }
+      } else {
+        throw new Error("Penanda enkripsi tidak dikenali.");
+      }
+    }
+
+    // =========================================================================
+    // LOGIKA ENCODE (PENYISIPAN KE LSB RGB)
+    // =========================================================================
+    const encodeDropZone = document.getElementById("encodeDropZone");
+    const encodeFileInput = document.getElementById("encodeFileInput");
+    const encodePlaceholder = document.getElementById("encodePlaceholder");
+    const encodePreviewContainer = document.getElementById("encodePreviewContainer");
+    const encodePreviewImg = document.getElementById("encodePreviewImg");
+    const encodeFileName = document.getElementById("encodeFileName");
+    const encodeDimensions = document.getElementById("encodeDimensions");
+    const secretMessageInput = document.getElementById("secretMessageInput");
+    const encodePasswordInput = document.getElementById("encodePasswordInput");
+    const capacityText = document.getElementById("capacityText");
+    const capacityBar = document.getElementById("capacityBar");
+    const capacityHint = document.getElementById("capacityHint");
+
+    function updateCapacityMeter() {
+      if (!encodeCoverImage) {
+        capacityText.textContent = "0 / 0 byte";
+        capacityBar.style.width = "0%";
+        return;
+      }
+
+      const maxBits = encodeCoverImage.width * encodeCoverImage.height * 3;
+      const maxBytes = Math.floor(maxBits / 8);
+
+      const msgBytesLen = textEncoder.encode(secretMessageInput.value).length;
+      const hasPassword = encodePasswordInput.value.trim().length > 0;
+      // Overhead: 4 header + 1 flag + (28 salt+iv + 16 GCM tag jika encrypted) + EOF_MARKER
+      const overheadBytes = 4 + 1 + (hasPassword ? 44 : 0) + EOF_MARKER.length;
+      const usedBytes = msgBytesLen > 0 ? msgBytesLen + overheadBytes : 0;
+
+      const percent = maxBytes > 0 ? Math.min(100, (usedBytes / maxBytes) * 100) : 0;
+      capacityText.textContent = `${usedBytes.toLocaleString("id-ID")} / ${maxBytes.toLocaleString("id-ID")} byte`;
+      capacityBar.style.width = `${percent.toFixed(1)}%`;
+
+      if (usedBytes > maxBytes) {
+        capacityBar.classList.remove("from-roseblush-500", "to-orchid-500", "bg-amber-500");
+        capacityBar.classList.add("bg-roseblush-700");
+        capacityHint.textContent = "Kapasitas terlampaui! Gunakan gambar dengan resolusi lebih besar atau persingkat pesan.";
+        capacityHint.className = "text-[11px] text-roseblush-700 font-medium";
+      } else if (percent > 80) {
+        capacityBar.classList.remove("from-roseblush-500", "to-orchid-500", "bg-roseblush-700");
+        capacityBar.classList.add("bg-amber-500");
+        capacityHint.textContent = `Terpakai ${percent.toFixed(1)}% dari kapasitas piksel (${maxBits.toLocaleString("id-ID")} bit tersedia).`;
+        capacityHint.className = "text-[11px] text-amber-700";
+      } else {
+        capacityBar.classList.remove("bg-roseblush-700", "bg-amber-500");
+        capacityBar.classList.add("from-roseblush-500", "to-orchid-500");
+        capacityHint.textContent = `Tersedia kapasitas hingga ${maxBytes.toLocaleString("id-ID")} byte (${maxBits.toLocaleString("id-ID")} bit RGB).`;
+        capacityHint.className = "text-[11px] text-plum-600";
+      }
+    }
+
+    function setEncodeImage(img, fileName) {
+      encodeCoverImage = img;
+      encodePreviewImg.src = img.src;
+      encodeFileName.textContent = fileName;
+      encodeDimensions.textContent = `${img.width} × ${img.height} px`;
+      encodePlaceholder.classList.add("hidden");
+      encodePreviewContainer.classList.remove("hidden");
+      updateCapacityMeter();
+    }
+
+    function handleImageFileUpload(file, callback) {
+      if (!file || !file.type.startsWith("image/")) {
+        showToast("Harap pilih berkas gambar yang valid (PNG, JPG, WebP).", "error");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => callback(img, file.name);
+        img.onerror = () => showToast("Gagal memuat gambar. Berkas mungkin rusak.", "error");
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // Setup Drag & Drop untuk Encode
+    encodeDropZone.addEventListener("click", () => encodeFileInput.click());
+    encodeFileInput.addEventListener("change", (e) => {
+      if (e.target.files[0]) {
+        handleImageFileUpload(e.target.files[0], setEncodeImage);
+      }
+    });
+
+    ["dragenter", "dragover"].forEach((evt) => {
+      encodeDropZone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        encodeDropZone.classList.add("border-roseblush-500", "bg-roseblush-100/50");
+      });
+    });
+    ["dragleave", "drop"].forEach((evt) => {
+      encodeDropZone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        encodeDropZone.classList.remove("border-roseblush-500", "bg-roseblush-100/50");
+      });
+    });
+    encodeDropZone.addEventListener("drop", (e) => {
+      const file = e.dataTransfer.files[0];
+      if (file) handleImageFileUpload(file, setEncodeImage);
+    });
+
+    secretMessageInput.addEventListener("input", updateCapacityMeter);
+    encodePasswordInput.addEventListener("input", updateCapacityMeter);
+
+    // Generator Gambar Contoh Otomatis (Gradien Rose-Lavender Pastel)
+    document.getElementById("generateSampleBtn").addEventListener("click", () => {
+      const sampleCanvas = document.createElement("canvas");
+      sampleCanvas.width = 480;
+      sampleCanvas.height = 320;
+      const sCtx = sampleCanvas.getContext("2d");
+
+      const grad = sCtx.createLinearGradient(0, 0, 480, 320);
+      grad.addColorStop(0, "#FFE4EE");
+      grad.addColorStop(0.5, "#F3E8FF");
+      grad.addColorStop(1, "#FCE7F3");
+      sCtx.fillStyle = grad;
+      sCtx.fillRect(0, 0, 480, 320);
+
+      // Tambah beberapa bentuk lembut agar kaya tekstur piksel
+      sCtx.fillStyle = "rgba(232, 93, 143, 0.22)";
+      sCtx.beginPath();
+      sCtx.arc(140, 150, 95, 0, Math.PI * 2);
+      sCtx.fill();
+
+      sCtx.fillStyle = "rgba(155, 126, 222, 0.22)";
+      sCtx.beginPath();
+      sCtx.arc(330, 180, 115, 0, Math.PI * 2);
+      sCtx.fill();
+
+      sCtx.fillStyle = "#B03260";
+      sCtx.font = "600 18px Inter, sans-serif";
+      sCtx.fillText("StegoLab Sample Cover", 32, 48);
+      sCtx.fillStyle = "#6E5361";
+      sCtx.font = "400 13px Inter, sans-serif";
+      sCtx.fillText("480 × 320 px • Kapasitas 57.600 byte", 32, 70);
+
+      const dataUrl = sampleCanvas.toDataURL("image/png");
+      const img = new Image();
+      img.onload = () => {
+        setEncodeImage(img, "gambar_contoh.png");
+        showToast("Gambar contoh berhasil dibuat!", "success");
+      };
+      img.src = dataUrl;
+    });
+
+    // Proses Penyisipan LSB
+    document.getElementById("processEncodeBtn").addEventListener("click", async () => {
+      if (!encodeCoverImage) {
+        showToast("Pilih atau buat gambar sampul terlebih dahulu.", "error");
+        return;
+      }
+
+      const rawMessage = secretMessageInput.value;
+      if (!rawMessage) {
+        showToast("Tulis pesan rahasia terlebih dahulu.", "error");
+        return;
+      }
+
+      try {
+        const payloadBytes = await buildPayloadBytes(rawMessage, encodePasswordInput.value);
+        const requiredBits = payloadBytes.length * 8;
+
+        canvas.width = encodeCoverImage.width;
+        canvas.height = encodeCoverImage.height;
+        ctx.drawImage(encodeCoverImage, 0, 0);
+
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const pixels = imageData.data;
+        const maxBits = (pixels.length / 4) * 3;
+
+        if (requiredBits > maxBits) {
+          showToast(`Pesan terlalu panjang (${requiredBits} bit). Maksimal gambar ini adalah ${maxBits} bit.`, "error");
+          return;
+        }
+
+        // Sisipkan setiap bit dari payloadBytes ke bit LSB saluran R, G, B (lewati Alpha)
+        let bitIndex = 0;
+        for (let i = 0; i < pixels.length && bitIndex < requiredBits; i += 4) {
+          for (let channel = 0; channel < 3 && bitIndex < requiredBits; channel++) {
+            const bytePos = Math.floor(bitIndex / 8);
+            const bitOffset = 7 - (bitIndex % 8);
+            const bitValue = (payloadBytes[bytePos] >> bitOffset) & 1;
+
+            pixels[i + channel] = (pixels[i + channel] & ~1) | bitValue;
+            bitIndex++;
+          }
+        }
+
+        ctx.putImageData(imageData, 0, 0);
+
+        canvas.toBlob((blob) => {
+          if (!blob) {
+            showToast("Gagal membuat berkas PNG stego.", "error");
+            return;
+          }
+
+          if (lastStegoBlobUrl) {
+            URL.revokeObjectURL(lastStegoBlobUrl);
+          }
+          lastStegoBlobUrl = URL.createObjectURL(blob);
+
+          const stegoImg = new Image();
+          stegoImg.onload = () => {
+            lastStegoImageObj = stegoImg;
+            document.getElementById("useLastEncodedBtn").classList.remove("hidden");
+          };
+          stegoImg.src = lastStegoBlobUrl;
+
+          document.getElementById("stegoOutputPreview").src = lastStegoBlobUrl;
+          document.getElementById("encodeSummaryText").textContent =
+            `Sebanyak ${requiredBits.toLocaleString("id-ID")} bit (${payloadBytes.length.toLocaleString("id-ID")} byte) berhasil disisipkan ke dalam gambar ${canvas.width}×${canvas.height} px.`;
+
+          const resultCard = document.getElementById("encodeResultCard");
+          resultCard.classList.remove("hidden");
+          resultCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          showToast("Pesan berhasil disisipkan ke gambar PNG!", "success");
+        }, "image/png");
+      } catch (err) {
+        showToast(err.message || "Terjadi kesalahan saat menyisipkan pesan.", "error");
+      }
+    });
+
+    // Unduh Hasil PNG Stego
+    document.getElementById("downloadStegoBtn").addEventListener("click", () => {
+      if (!lastStegoBlobUrl) return;
+      const a = document.createElement("a");
+      a.href = lastStegoBlobUrl;
+      a.download = "gambar_stego.png";
+      a.click();
+    });
+
+    // Kirim Langsung ke Tab Decode untuk Pengujian Cepat
+    function loadLastEncodedIntoDecode() {
+      if (!lastStegoImageObj) return;
+      setDecodeImage(lastStegoImageObj, "gambar_stego.png");
+      switchTab("decode");
+      showToast("Gambar hasil encode dimuat ke panel Ekstrak.", "info");
+    }
+
+    document.getElementById("sendToDecodeBtn").addEventListener("click", loadLastEncodedIntoDecode);
+    document.getElementById("useLastEncodedBtn").addEventListener("click", loadLastEncodedIntoDecode);
+
+    // =========================================================================
+    // LOGIKA DECODE (EKSTRAKSI DARI LSB RGB)
+    // =========================================================================
+    const decodeDropZone = document.getElementById("decodeDropZone");
+    const decodeFileInput = document.getElementById("decodeFileInput");
+    const decodePlaceholder = document.getElementById("decodePlaceholder");
+    const decodePreviewContainer = document.getElementById("decodePreviewContainer");
+    const decodePreviewImg = document.getElementById("decodePreviewImg");
+    const decodeFileName = document.getElementById("decodeFileName");
+    const decodeDimensions = document.getElementById("decodeDimensions");
+    const decodePasswordInput = document.getElementById("decodePasswordInput");
+    const decodedOutputBox = document.getElementById("decodedOutputBox");
+    const copyDecodedBtn = document.getElementById("copyDecodedBtn");
+
+    function setDecodeImage(img, fileName) {
+      decodeStegoImage = img;
+      decodePreviewImg.src = img.src;
+      decodeFileName.textContent = fileName;
+      decodeDimensions.textContent = `${img.width} × ${img.height} px`;
+      decodePlaceholder.classList.add("hidden");
+      decodePreviewContainer.classList.remove("hidden");
+    }
+
+    decodeDropZone.addEventListener("click", () => decodeFileInput.click());
+    decodeFileInput.addEventListener("change", (e) => {
+      if (e.target.files[0]) {
+        handleImageFileUpload(e.target.files[0], setDecodeImage);
+      }
+    });
+
+    ["dragenter", "dragover"].forEach((evt) => {
+      decodeDropZone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        decodeDropZone.classList.add("border-roseblush-500", "bg-roseblush-100/50");
+      });
+    });
+    ["dragleave", "drop"].forEach((evt) => {
+      decodeDropZone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        decodeDropZone.classList.remove("border-roseblush-500", "bg-roseblush-100/50");
+      });
+    });
+    decodeDropZone.addEventListener("drop", (e) => {
+      const file = e.dataTransfer.files[0];
+      if (file) handleImageFileUpload(file, setDecodeImage);
+    });
+
+    // Proses Ekstraksi LSB
+    document.getElementById("processDecodeBtn").addEventListener("click", async () => {
+      if (!decodeStegoImage) {
+        showToast("Unggah gambar stego terlebih dahulu.", "error");
+        return;
+      }
+
+      try {
+        canvas.width = decodeStegoImage.width;
+        canvas.height = decodeStegoImage.height;
+        ctx.drawImage(decodeStegoImage, 0, 0);
+
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const pixels = imageData.data;
+
+        const eofBytes = textEncoder.encode(EOF_MARKER);
+        const extractedBytes = [];
+        let currentByte = 0;
+        let bitCount = 0;
+        let foundEof = false;
+
+        // Baca LSB R, G, B dan rakit menjadi byte secara streaming hingga EOF_MARKER ditemukan
+        outerLoop:
+        for (let i = 0; i < pixels.length; i += 4) {
+          for (let channel = 0; channel < 3; channel++) {
+            const lsb = pixels[i + channel] & 1;
+            currentByte = (currentByte << 1) | lsb;
+            bitCount++;
+
+            if (bitCount === 8) {
+              extractedBytes.push(currentByte);
+              currentByte = 0;
+              bitCount = 0;
+
+              // Cek apakah akhiran byte sama dengan EOF_MARKER
+              if (extractedBytes.length >= eofBytes.length) {
+                let match = true;
+                const startIdx = extractedBytes.length - eofBytes.length;
+                for (let k = 0; k < eofBytes.length; k++) {
+                  if (extractedBytes[startIdx + k] !== eofBytes[k]) {
+                    match = false;
+                    break;
+                  }
+                }
+                if (match) {
+                  foundEof = true;
+                  break outerLoop;
+                }
+              }
+            }
+          }
+        }
+
+        if (!foundEof) {
+          throw new Error("Penanda akhir pesan tidak ditemukan. Pastikan gambar ini benar-benar berisi pesan steganografi yang belum terkompresi.");
+        }
+
+        const payloadWithoutEof = new Uint8Array(extractedBytes.slice(0, extractedBytes.length - eofBytes.length));
+        const finalMessage = await parsePayloadBytes(payloadWithoutEof, decodePasswordInput.value);
+
+        decodedOutputBox.textContent = finalMessage;
+        decodedOutputBox.classList.remove("text-plum-600", "text-roseblush-700");
+        decodedOutputBox.classList.add("text-plum-900", "bg-mintsage-50/70", "border-mintsage-200");
+        copyDecodedBtn.classList.remove("hidden");
+        showToast("Pesan rahasia berhasil diekstrak!", "success");
+      } catch (err) {
+        decodedOutputBox.textContent = err.message;
+        decodedOutputBox.classList.remove("text-plum-900", "bg-mintsage-50/70", "border-mintsage-200");
+        decodedOutputBox.classList.add("text-roseblush-700");
+        copyDecodedBtn.classList.add("hidden");
+        showToast(err.message, "error");
+      }
+    });
+
+    // Salin Hasil Pesan ke Clipboard
+    copyDecodedBtn.addEventListener("click", () => {
+      const textToCopy = decodedOutputBox.textContent;
+      if (!textToCopy) return;
+
+      const tempTextArea = document.createElement("textarea");
+      tempTextArea.value = textToCopy;
+      document.body.appendChild(tempTextArea);
+      tempTextArea.select();
+      try {
+        document.execCommand("copy");
+        showToast("Pesan disalin ke papan klip!", "success");
+      } catch (e) {
+        showToast("Gagal menyalin pesan.", "error");
+      }
+      document.body.removeChild(tempTextArea);
+    });
+
+    // =========================================================================
+    // SIMULASI INTERAKTIF BIT LSB ("Cara Kerja LSB")
+    // =========================================================================
+    const simState = {
+      r: { base: 232, bit: 0, btn: document.getElementById("simBitR"), label: document.getElementById("simValR") },
+      g: { base: 148, bit: 0, btn: document.getElementById("simBitG"), label: document.getElementById("simValG") },
+      b: { base: 184, bit: 0, btn: document.getElementById("simBitB"), label: document.getElementById("simValB") },
+    };
+
+    function updateBitSimulator() {
+      const rVal = (simState.r.base & ~1) | simState.r.bit;
+      const gVal = (simState.g.base & ~1) | simState.g.bit;
+      const bVal = (simState.b.base & ~1) | simState.b.bit;
+
+      simState.r.btn.textContent = simState.r.bit;
+      simState.g.btn.textContent = simState.g.bit;
+      simState.b.btn.textContent = simState.b.bit;
+
+      simState.r.label.innerHTML = `${simState.r.base} &rarr; <strong class="text-roseblush-600">${rVal}</strong>`;
+      simState.g.label.innerHTML = `${simState.g.base} &rarr; <strong class="text-roseblush-600">${gVal}</strong>`;
+      simState.b.label.innerHTML = `${simState.b.base} &rarr; <strong class="text-roseblush-600">${bVal}</strong>`;
+
+      const rgbString = `rgb(${rVal}, ${gVal}, ${bVal})`;
+      document.getElementById("simStegoSwatch").style.backgroundColor = rgbString;
+      document.getElementById("simStegoRgbText").textContent = rgbString;
+    }
+
+    ["r", "g", "b"].forEach((key) => {
+      simState[key].btn.addEventListener("click", () => {
+        simState[key].bit = simState[key].bit === 0 ? 1 : 0;
+        updateBitSimulator();
+      });
+    });
+  </script>
+</body>
+</html>
